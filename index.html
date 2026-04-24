@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>바둑교실 v3.1 최종</title>
+  
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='modern' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23667eea'/%3E%3Cstop offset='100%25' style='stop-color:%23764ba2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23modern)'/%3E%3Cg stroke='%23fff' stroke-width='1.5' opacity='0.4'%3E%3Cline x1='30' y1='30' x2='30' y2='70'/%3E%3Cline x1='50' y1='30' x2='50' y2='70'/%3E%3Cline x1='70' y1='30' x2='70' y2='70'/%3E%3Cline x1='30' y1='30' x2='70' y2='30'/%3E%3Cline x1='30' y1='50' x2='70' y2='50'/%3E%3Cline x1='30' y1='70' x2='70' y2='70'/%3E%3C/g%3E%3Ccircle cx='40' cy='40' r='8' fill='%23000' opacity='0.7'/%3E%3Ccircle cx='60' cy='60' r='8' fill='%23fff' opacity='0.9'/%3E%3Ctext x='50' y='92' text-anchor='middle' font-size='11' font-weight='bold' fill='%23fff'%3E%EB%B0%94%EB%91%91%EA%B5%90%EC%8B%A4%3C/text%3E%3C/svg%3E">
+  
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; padding: 0; overflow: hidden; background-color: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect, useCallback } = React;
+
+    const GeminiGo = () => {
+      const [boardSize, setBoardSize] = useState(19);
+      const [board, setBoard] = useState(Array(19).fill(null).map(() => Array(19).fill(null)));
+      const [history, setHistory] = useState([]);
+      const [placementMode, setPlacementMode] = useState('alternating');
+      const [currentPlayer, setCurrentPlayer] = useState('black');
+      const [editMode, setEditMode] = useState('stone');
+      const [viewMode, setViewMode] = useState('move');
+      const [moveShowOption, setMoveShowOption] = useState('all');
+      const [bgTheme, setBgTheme] = useState('wood');
+      const [soundOn, setSoundOn] = useState(true);
+      const [moveCounter, setMoveCounter] = useState(1);
+      const [seqCounter, setSeqCounter] = useState(1);
+      const [seqAlphaIndex, setSeqAlphaIndex] = useState(0);
+      // 🔥 v2.5 독립 카운터
+      const [numCounter, setNumCounter] = useState(1);
+      const [abcCounter, setAbcCounter] = useState(0);
+      const [korCounter, setKorCounter] = useState(0);
+      const [markType, setMarkType] = useState('triangle');
+      const [marks, setMarks] = useState({});
+      const [drawMode, setDrawMode] = useState(false);
+      const [drawings, setDrawings] = useState([]);
+      const [isDrawing, setIsDrawing] = useState(false);
+      const [currentPath, setCurrentPath] = useState([]);
+      const [moveStoneMode, setMoveStoneMode] = useState(false);
+      const [selectedStone, setSelectedStone] = useState(null);
+      const [territoryMode, setTerritoryMode] = useState(false);
+      const [territoryAreas, setTerritoryAreas] = useState({});
+      const [rotation, setRotation] = useState(0);
+      const [alphaMode, setAlphaMode] = useState('ABC');
+      
+      // 기보 재생
+      const [kifu, setKifu] = useState([]);
+      const [currentMove, setCurrentMove] = useState(0);
+      const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+      
+      // 🔥 v2.4 추가 기능
+      const [highlightMode, setHighlightMode] = useState(false);
+      const [highlightColor, setHighlightColor] = useState('red');
+      const [arrows, setArrows] = useState([]);
+      const [arrowMode, setArrowMode] = useState(false);
+      const [arrowStart, setArrowStart] = useState(null);
+      const [rectangles, setRectangles] = useState([]);
+      const [rectMode, setRectMode] = useState(false);
+      const [rectStart, setRectStart] = useState(null);
+      
+      const [highlights, setHighlights] = useState({});
+      
+      const fileInputRef = useRef(null);
+      const svgRef = useRef(null);
+      const autoPlayTimerRef = useRef(null);
+
+      const boardWidth = 700;
+      const margin = 40;
+      const cellSize = (boardWidth - (margin * 2)) / (boardSize - 1);
+      const stoneRadius = cellSize * 0.45;
+
+      const playSound = () => {
+        if (soundOn) {
+          try {
+            new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuEz/LRgDMGHm7A7+OZSR0EO5Tj79WPQQYOX6rn7KJOEQJJ').play();
+          } catch(e) {}
+        }
+      };
+
+      const initBoard = (size) => {
+        if (confirm('새 판을 짜시겠습니까?')) {
+          setBoardSize(size);
+          setBoard(Array(size).fill(null).map(() => Array(size).fill(null)));
+          setHistory([]);
+          setMarks({});
+          setHighlights({});
+          setDrawings([]);
+          setArrows([]);
+          setRectangles([]);
+          setMoveCounter(1);
+          setNumCounter(1);
+          setAbcCounter(0);
+          setKorCounter(0);
+          setSeqCounter(1);
+          setSeqAlphaIndex(0);
+          setCurrentPlayer('black');
+          setPlacementMode('alternating');
+          setMoveStoneMode(false);
+          setTerritoryMode(false);
+          setSelectedStone(null);
+          setTerritoryAreas({});
+          setDrawMode(false);
+          setArrowMode(false);
+          setRectMode(false);
+          setHighlightMode(false);
+          setEditMode('stone');
+          setKifu([]);
+          setCurrentMove(0);
+          setIsAutoPlaying(false);
+        }
+      };
+
+      // 기보 재생 - 완전판Pro 검증된 방식 (useCallback)
+      const playMoveByIndex = useCallback((moveIndex) => {
+        if (moveIndex < 0 || moveIndex > kifu.length) return;
+        
+        const newBoard = Array(boardSize).fill(null).map(() => Array(boardSize).fill(null));
+        
+        for (let i = 0; i < moveIndex; i++) {
+          const move = kifu[i];
+          if (move && move.r !== undefined && move.c !== undefined) {
+            newBoard[move.r][move.c] = {
+              color: move.color || (i % 2 === 0 ? 'black' : 'white'),
+              num: move.num !== undefined && move.num !== null ? move.num : (i + 1)
+            };
+          }
+        }
+        
+        setBoard(newBoard);
+        setCurrentMove(moveIndex);
+        setMoveCounter(moveIndex + 1);
+        playSound();
+      }, [kifu, boardSize]);
+
+      const goToStart    = () => playMoveByIndex(0);
+      const prevFiveMoves = () => playMoveByIndex(Math.max(currentMove - 5, 0));
+      const prevMove     = () => currentMove > 0 && playMoveByIndex(currentMove - 1);
+      const nextMove     = () => currentMove < kifu.length && playMoveByIndex(currentMove + 1);
+      const nextFiveMoves = () => playMoveByIndex(Math.min(currentMove + 5, kifu.length));
+      const goToEnd      = () => playMoveByIndex(kifu.length);
+      const toggleAutoPlay = () => setIsAutoPlaying(prev => !prev);
+
+      // 자동재생 - 완전판Pro 방식
+      useEffect(() => {
+        if (isAutoPlaying && currentMove < kifu.length) {
+          autoPlayTimerRef.current = setTimeout(() => {
+            playMoveByIndex(currentMove + 1);
+          }, 1000);
+        } else if (isAutoPlaying && currentMove >= kifu.length) {
+          setIsAutoPlaying(false);
+        }
+        return () => {
+          if (autoPlayTimerRef.current) clearTimeout(autoPlayTimerRef.current);
+        };
+      }, [isAutoPlaying, currentMove, kifu.length, playMoveByIndex]);
+
+      const handleCellClick = (r, c) => {
+        // 기보 재생 중에만 클릭 차단
+        if (kifu.length > 0 && (currentMove > 0 || isAutoPlaying)) return;
+        // 빨간펜/화살표/사각형 모드는 SVG에서 처리
+        if (drawMode || arrowMode || rectMode) return;
+        
+        const key = `${r}-${c}`;
+
+        // 형광펜 모드 또는 형광펜 삭제
+        if (highlightMode) {
+          const colorMap = {
+            red: 'rgba(255, 0, 0, 0.4)',
+            green: 'rgba(0, 255, 0, 0.4)'
+          };
+          const newHighlights = { ...highlights };
+          if (newHighlights[key]) {
+            delete newHighlights[key];
+          } else {
+            newHighlights[key] = colorMap[highlightColor];
+          }
+          setHighlights(newHighlights);
+          return;
+        }
+        
+        // 형광펜 더블클릭 삭제 (모드 꺼져있어도 삭제 가능)
+        if (highlights[key] && !highlightMode) {
+          const newHighlights = { ...highlights };
+          delete newHighlights[key];
+          setHighlights(newHighlights);
+          return;
+        }
+
+        if (territoryMode) {
+          if (!board[r][c]) {
+            alert('돌이 있는 곳을 클릭하세요!');
+            return;
+          }
+          
+          const color = board[r][c].color;
+          const visited = new Set([key]);
+          const queue = [[r, c]];
+          const group = [];
+          
+          while (queue.length > 0) {
+            const [cr, cc] = queue.shift();
+            group.push([cr, cc]);
+            
+            [[0,1], [0,-1], [1,0], [-1,0]].forEach(([dr, dc]) => {
+              const nr = cr + dr;
+              const nc = cc + dc;
+              const nkey = `${nr}-${nc}`;
+              
+              if (nr >= 0 && nr < boardSize && nc >= 0 && nc < boardSize && !visited.has(nkey)) {
+                visited.add(nkey);
+                if (!board[nr][nc] || board[nr][nc].color === color) {
+                  queue.push([nr, nc]);
+                }
+              }
+            });
+          }
+          
+          const newAreas = { ...territoryAreas };
+          const isAlreadyMarked = newAreas[key];
+          
+          group.forEach(([gr, gc]) => {
+            const gkey = `${gr}-${gc}`;
+            if (isAlreadyMarked) {
+              delete newAreas[gkey];
+            } else {
+              newAreas[gkey] = color;
+            }
+          });
+          
+          setTerritoryAreas(newAreas);
+          return;
+        }
+
+        if (moveStoneMode) {
+          if (selectedStone) {
+            if (board[r][c]) return;
+            const newBoard = board.map(row => [...row]);
+            newBoard[r][c] = newBoard[selectedStone.r][selectedStone.c];
+            newBoard[selectedStone.r][selectedStone.c] = null;
+            setBoard(newBoard);
+            setSelectedStone(null);
+            playSound();
+          } else {
+            if (!board[r][c]) return;
+            setSelectedStone({ r, c });
+          }
+          return;
+        }
+
+        if (editMode === 'stone') {
+          // 🔥 더블클릭으로 돌 삭제
+          if (board[r][c]) {
+            const newBoard = board.map(row => [...row]);
+            newBoard[r][c] = null;
+            setBoard(newBoard);
+            playSound();
+            return;
+          }
+          
+          const newBoard = board.map(row => [...row]);
+          let color = currentPlayer;
+          let num = moveCounter;
+
+          if (placementMode === 'black_setup') { color = 'black'; num = null; }
+          if (placementMode === 'white_setup') { color = 'white'; num = null; }
+
+          newBoard[r][c] = { color, num };
+
+          const oppColor = color === 'black' ? 'white' : 'black';
+          [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr, dc]) => {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < boardSize && nc >= 0 && nc < boardSize && newBoard[nr][nc]?.color === oppColor) {
+              const hasLiberty = (sr, sc, visited = new Set()) => {
+                const skey = `${sr}-${sc}`;
+                if (visited.has(skey)) return false;
+                visited.add(skey);
+                
+                let found = false;
+                [[0,1],[0,-1],[1,0],[-1,0]].forEach(([d1, d2]) => {
+                  const tr = sr + d1, tc = sc + d2;
+                  if (tr < 0 || tr >= boardSize || tc < 0 || tc >= boardSize) return;
+                  if (!newBoard[tr][tc]) found = true;
+                  else if (newBoard[tr][tc].color === oppColor && !visited.has(`${tr}-${tc}`)) {
+                    if (hasLiberty(tr, tc, visited)) found = true;
+                  }
+                });
+                return found;
+              };
+
+              if (!hasLiberty(nr, nc)) {
+                const removeGroup = (sr, sc, visited = new Set()) => {
+                  const skey = `${sr}-${sc}`;
+                  if (visited.has(skey)) return;
+                  visited.add(skey);
+                  newBoard[sr][sc] = null;
+                  [[0,1],[0,-1],[1,0],[-1,0]].forEach(([d1, d2]) => {
+                    const tr = sr + d1, tc = sc + d2;
+                    if (tr >= 0 && tr < boardSize && tc >= 0 && tc < boardSize && newBoard[tr][tc]?.color === oppColor) {
+                      removeGroup(tr, tc, visited);
+                    }
+                  });
+                };
+                removeGroup(nr, nc);
+              }
+            }
+          });
+
+          setHistory([...history, { board, marks,  moveCounter, currentPlayer }]);
+          setBoard(newBoard);
+          playSound();
+          
+          if (placementMode === 'alternating') {
+            setCurrentPlayer(color === 'black' ? 'white' : 'black');
+            setMoveCounter(prev => prev + 1);
+          }
+        } else if (editMode === 'mark') {
+          // 🔥 더블클릭 삭제: 이미 있으면 삭제, 없으면 추가
+          if (marks[key]) {
+            const newMarks = { ...marks };
+            delete newMarks[key];
+            setMarks(newMarks);
+          } else {
+            let mark = markType;
+            // 🔥 각 타입별 독립 카운터 사용
+            if (markType === 'ABC') {
+              mark = String.fromCharCode(65 + (abcCounter % 26));
+              setAbcCounter(abcCounter + 1);
+            } else if (markType === '123') {
+              mark = String(numCounter);
+              setNumCounter(numCounter + 1);
+            } else if (markType === '가나다') {
+              mark = ['가','나','다','라','마','바','사','아','자','차','카','타','파','하'][korCounter % 14];
+              setKorCounter(korCounter + 1);
+            }
+            setMarks({ ...marks, [key]: mark });
+          }
+        } else if (editMode === 'delete') {
+          const newBoard = board.map(row => [...row]);
+          newBoard[r][c] = null;
+          setBoard(newBoard);
+          const newMarks = { ...marks };
+          delete newMarks[key];
+          setMarks(newMarks);
+        }
+      };
+
+      const undo = () => {
+        if (!history.length) return;
+        const last = history[history.length - 1];
+        setBoard(last.board);
+        setMarks(last.marks || {});
+        setHighlights(last.highlights || {});
+        setMoveCounter(last.moveCounter);
+        setCurrentPlayer(last.currentPlayer);
+        setHistory(history.slice(0, -1));
+      };
+
+      const saveGame = () => {
+        // history 제거로 파일 크기 99% 감소
+        const data = { 
+          boardSize, 
+          board, 
+          marks, 
+          highlights,
+          drawings, 
+          arrows,
+          rectangles,
+          moveCounter, 
+          currentPlayer, 
+          kifu 
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `baduk_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const loadGame = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        // 두번째 열기를 위해 즉시 초기화
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            
+            // board에서 kifu 자동 생성 (완전판Pro 검증 방식)
+            const boardToKifu = (boardData, historyData) => {
+              const allMoves = new Map();
+              const handicapStones = [];
+              
+              // 현재 board에서 수집
+              if (boardData) {
+                for (let r = 0; r < boardData.length; r++) {
+                  for (let c = 0; c < boardData[r].length; c++) {
+                    const cell = boardData[r][c];
+                    if (cell) {
+                      if (cell.num === null || cell.num === undefined) {
+                        handicapStones.push({ r, c, color: cell.color, num: null });
+                      } else {
+                        allMoves.set(cell.num, { r, c, color: cell.color, num: cell.num });
+                      }
+                    }
+                  }
+                }
+              }
+              
+              // history에서 잡힌 돌 찾기
+              if (historyData && Array.isArray(historyData)) {
+                historyData.forEach(h => {
+                  const hBoard = h.board || [];
+                  for (let r = 0; r < hBoard.length; r++) {
+                    for (let c = 0; c < hBoard[r].length; c++) {
+                      const cell = hBoard[r][c];
+                      if (cell && cell.num !== null && cell.num !== undefined) {
+                        if (!allMoves.has(cell.num)) {
+                          allMoves.set(cell.num, { r, c, color: cell.color, num: cell.num });
+                        }
+                      }
+                    }
+                  }
+                });
+              }
+              
+              const normalMoves = Array.from(allMoves.values()).sort((a, b) => a.num - b.num);
+              return [...handicapStones, ...normalMoves];
+            };
+            
+            const sz = data.boardSize || 19;
+            
+            // kifu가 명시적으로 있는 경우
+            if (data.kifu && Array.isArray(data.kifu) && data.kifu.length > 0) {
+              setKifu(data.kifu);
+              setCurrentMove(0);
+              setIsAutoPlaying(false);
+              setBoardSize(sz);
+              setBoard(Array(sz).fill(null).map(() => Array(sz).fill(null)));
+              setMarks({});
+              setHighlights({});
+              setDrawings([]);
+              setArrows([]);
+              setRectangles([]);
+              setHistory([]);
+              // 🔥 모든 카운터 초기화
+              setMoveCounter(1);
+              setNumCounter(1);
+              setAbcCounter(0);
+              setKorCounter(0);
+            }
+            // board에서 kifu 자동 생성
+            else if (data.board) {
+              const generatedKifu = boardToKifu(data.board, data.history);
+              
+              if (generatedKifu.length > 0) {
+                setKifu(generatedKifu);
+                setCurrentMove(0); // 🔥 편집 가능하도록 0으로 설정
+                setBoardSize(sz);
+                setBoard(data.board);
+                setMarks(data.marks || {});
+                setHighlights(data.highlights || {});
+                setDrawings(data.drawings || []);
+                setArrows(data.arrows || []);
+                setRectangles(data.rectangles || []);
+                setHistory(data.history || []);
+                // 🔥 모든 카운터 초기화
+                setMoveCounter(1);
+                setNumCounter(1);
+                setAbcCounter(0);
+                setKorCounter(0);
+              } else {
+                // 수순 없는 일반 파일
+                setKifu([]);
+                setCurrentMove(0);
+                setBoardSize(sz);
+                setBoard(data.board);
+                setMarks(data.marks || {});
+                setHighlights(data.highlights || {});
+                setDrawings(data.drawings || []);
+                setArrows(data.arrows || []);
+                setRectangles(data.rectangles || []);
+                // 🔥 모든 카운터 초기화
+                setMoveCounter(1);
+                setNumCounter(1);
+                setAbcCounter(0);
+                setKorCounter(0);
+              }
+              setCurrentPlayer(data.currentPlayer || 'black');
+              if (data.seqCounter) setSeqCounter(data.seqCounter);
+            }
+            
+            setIsAutoPlaying(false);
+          } catch (err) {
+            alert('파일 로드 실패: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handleMouseDown = (e) => {
+        const rect = svgRef.current.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        // 화살표 모드
+        if (arrowMode) {
+          setArrowStart({ x, y });
+          return;
+        }
+        
+        // 사각형 모드
+        if (rectMode) {
+          setRectStart({ x, y });
+          return;
+        }
+        
+        // 빨간펜 그리기
+        if (!drawMode) return;
+        setIsDrawing(true);
+        setCurrentPath([{ x, y }]);
+      };
+
+      const handleMouseMove = (e) => {
+        if (!drawMode || !isDrawing) return;
+        const rect = svgRef.current.getBoundingClientRect();
+        setCurrentPath(prev => [...prev, { x: e.clientX - rect.left, y: e.clientY - rect.top }]);
+      };
+
+      const handleMouseUp = (e) => {
+        const rect = svgRef.current.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        // 화살표 완성
+        if (arrowMode && arrowStart) {
+          const dx = x - arrowStart.x;
+          const dy = y - arrowStart.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          
+          if (distance > 20) {
+            setArrows(prev => [...prev, { x1: arrowStart.x, y1: arrowStart.y, x2: x, y2: y }]);
+          }
+          setArrowStart(null);
+          return;
+        }
+        
+        // 사각형 완성
+        if (rectMode && rectStart) {
+          const width = Math.abs(x - rectStart.x);
+          const height = Math.abs(y - rectStart.y);
+          
+          if (width > 10 && height > 10) {
+            setRectangles(prev => [...prev, {
+              x: Math.min(rectStart.x, x),
+              y: Math.min(rectStart.y, y),
+              width,
+              height
+            }]);
+          }
+          setRectStart(null);
+          return;
+        }
+        
+        // 빨간펜 완성
+        if (isDrawing && currentPath.length > 0) {
+          setDrawings(prev => [...prev, currentPath]);
+          setCurrentPath([]);
+        }
+        setIsDrawing(false);
+      };
+
+      const shouldShowMoveNum = (num) => {
+        if (!num || viewMode === 'liberty') return false;
+        if (moveShowOption === 'all') return true;
+        if (moveShowOption === 'none') return false;
+        if (moveShowOption === 'last10') return num > moveCounter - 11;
+        if (moveShowOption === 'last20') return num > moveCounter - 21;
+        return true;
+      };
+
+      const calculateLiberty = (r, c) => {
+        if (!board[r][c]) return 0;
+        const color = board[r][c].color;
+        const visited = new Set();
+        const liberties = new Set();
+        const queue = [[r, c]];
+        
+        while (queue.length > 0) {
+          const [cr, cc] = queue.shift();
+          const key = `${cr}-${cc}`;
+          if (visited.has(key)) continue;
+          visited.add(key);
+          
+          [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr, dc]) => {
+            const nr = cr + dr, nc = cc + dc;
+            if (nr >= 0 && nr < boardSize && nc >= 0 && nc < boardSize) {
+              if (!board[nr][nc]) {
+                liberties.add(`${nr}-${nc}`);
+              } else if (board[nr][nc].color === color && !visited.has(`${nr}-${nc}`)) {
+                queue.push([nr, nc]);
+              }
+            }
+          });
+        }
+        return liberties.size;
+      };
+
+      return (
+        <div className="flex flex-col h-screen bg-slate-100">
+          {/* 메뉴 1행 */}
+          <div className="bg-white shadow-md p-2 flex flex-wrap gap-1.5 items-center text-xs">
+            <div className="flex gap-1 bg-slate-100 rounded p-1">
+              {[9, 13, 19].map(size => (
+                <button key={size} onClick={() => initBoard(size)} className={`px-2 py-1 rounded text-xs font-bold ${boardSize === size ? 'bg-black text-white' : 'text-slate-500'}`}>{size}줄</button>
+              ))}
+            </div>
+
+            <div className="flex gap-1 bg-slate-100 rounded p-1">
+              <button onClick={() => setBgTheme('wood')} className={`px-2 py-1 rounded text-xs font-bold ${bgTheme === 'wood' ? 'bg-amber-700 text-white' : 'text-slate-500'}`}>나무판</button>
+              <button onClick={() => setBgTheme('yellow')} className={`px-2 py-1 rounded text-xs font-bold ${bgTheme === 'yellow' ? 'bg-yellow-500 text-white' : 'text-slate-500'}`}>노란판</button>
+            </div>
+
+            <button onClick={() => { setPlacementMode('alternating'); setEditMode('stone'); }} className={`px-2 py-1 rounded text-xs ${placementMode === 'alternating' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>☯ 교대로</button>
+            <button onClick={() => { setPlacementMode('black_setup'); setEditMode('stone'); }} className={`px-2 py-1 rounded text-xs ${placementMode === 'black_setup' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>⚫ 흑돌</button>
+            <button onClick={() => { setPlacementMode('white_setup'); setEditMode('stone'); }} className={`px-2 py-1 rounded text-xs ${placementMode === 'white_setup' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>⚪ 백돌</button>
+            <button onClick={() => { setCurrentPlayer('white'); setPlacementMode('alternating'); setMoveCounter(1); }} className="px-2 py-1 rounded text-xs bg-orange-100 border border-orange-300">백1번</button>
+            
+            <div className="w-px h-4 bg-slate-300"></div>
+            
+            <button onClick={undo} className="px-2 py-1 rounded text-xs bg-slate-200">⬅ 무르기</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('triangle'); }} className={`px-2 py-1 rounded text-xs ${editMode === 'mark' && markType === 'triangle' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>△</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('square'); }} className={`px-2 py-1 rounded text-xs ${editMode === 'mark' && markType === 'square' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>□</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('cross'); }} className={`px-2 py-1 rounded text-xs ${editMode === 'mark' && markType === 'cross' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>✕</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('circle'); }} className={`px-2 py-1 rounded text-xs ${editMode === 'mark' && markType === 'circle' ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>○</button>
+            
+            <button onClick={() => { setEditMode('mark'); setMarkType('ABC'); setAbcCounter(0); }} className={`px-3 py-1 rounded text-xs font-bold ${editMode === 'mark' && markType === 'ABC' ? 'bg-blue-500 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>A</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('123'); setNumCounter(1); }} className={`px-3 py-1 rounded text-xs font-bold ${editMode === 'mark' && markType === '123' ? 'bg-blue-500 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>1</button>
+            <button onClick={() => { setEditMode('mark'); setMarkType('가나다'); setKorCounter(0); }} className={`px-3 py-1 rounded text-xs font-bold ${editMode === 'mark' && markType === '가나다' ? 'bg-blue-500 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>가</button>
+            <button onClick={() => { setMarks({}); setHighlights({}); setNumCounter(1); setAbcCounter(0); setKorCounter(0); }} className="px-3 py-1 rounded text-xs bg-orange-500 text-white border border-orange-600 hover:bg-orange-600 font-bold">🗑 마크지우기</button>
+            
+            <div className="w-px h-4 bg-slate-300"></div>
+            
+            <button onClick={() => { setMoveStoneMode(!moveStoneMode); setSelectedStone(null); }} className={`px-2 py-1 rounded text-xs ${moveStoneMode ? 'bg-purple-500 text-white' : 'bg-slate-200'}`}>돌이동</button>
+            <button onClick={() => { setTerritoryMode(!territoryMode); setTerritoryAreas({}); }} className={`px-2 py-1 rounded text-xs ${territoryMode ? 'bg-purple-500 text-white' : 'bg-slate-200'}`}>👁 형세</button>
+            {/* 형광펜 */}
+            {['red', 'green'].map(color => (
+              <button key={color} 
+                onClick={() => { 
+                  setHighlightMode(!highlightMode || highlightColor !== color);
+                  setHighlightColor(color);
+                  setDrawMode(false);
+                  setArrowMode(false);
+                  setRectMode(false);
+                }} 
+                className={`w-6 h-6 rounded border-2 ${highlightMode && highlightColor === color ? 'border-blue-500 ring-2 ring-blue-300' : 'border-slate-300'}`} 
+                style={{ backgroundColor: color === 'red' ? '#FF0000' : '#00FF00' }}
+                title={color === 'red' ? '빨간 형광펜' : '녹색 형광펜'}>
+              </button>
+            ))}
+            
+            <button onClick={() => { setDrawMode(!drawMode); setArrowMode(false); setRectMode(false); }} className={`px-3 py-1 rounded text-xs font-bold shadow-sm border ${drawMode ? 'bg-red-500 text-white border-red-400' : 'bg-white text-slate-700 border-slate-300 hover:bg-red-50'}`}>🖊 빨간펜</button>
+            <button onClick={() => { setArrowMode(!arrowMode); setDrawMode(false); setRectMode(false); }} className={`px-3 py-1 rounded text-xs font-bold shadow-sm border ${arrowMode ? 'bg-orange-500 text-white border-orange-400' : 'bg-white text-slate-700 border-slate-300 hover:bg-orange-50'}`}>➔ 화살표</button>
+            <button onClick={() => { setRectMode(!rectMode); setDrawMode(false); setArrowMode(false); }} className={`px-3 py-1 rounded text-xs font-bold shadow-sm border ${rectMode ? 'bg-rose-500 text-white border-rose-400' : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'}`}>□ 사각형</button>
+            <button onClick={() => { setDrawings([]); setArrows([]); setRectangles([]); }} className="px-3 py-1 rounded bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 text-xs font-bold shadow-sm">🗑 지우기</button>
+          </div>
+
+          {/* 메뉴 2행 */}
+          <div className="bg-white shadow-sm p-2 flex flex-wrap gap-1.5 items-center justify-between text-xs border-t border-slate-200">
+            <div className="flex gap-1.5 items-center">
+              <button onClick={() => setViewMode(viewMode === 'move' ? 'liberty' : 'move')} className={`px-2 py-1 rounded text-xs ${viewMode === 'liberty' ? 'bg-green-500 text-white' : 'bg-slate-200'}`}>
+                {viewMode === 'move' ? '활로수' : '수순'}
+              </button>
+              
+              <div className="flex gap-1 bg-slate-100 rounded p-0.5">
+                {['all', 'last10', 'last20', 'none'].map(opt => (
+                  <button key={opt} onClick={() => setMoveShowOption(opt)} className={`px-1.5 py-0.5 rounded text-xs ${moveShowOption === opt ? 'bg-black text-white' : 'text-slate-500'}`}>
+                    {opt === 'all' ? '전체' : opt === 'last10' ? '최근10' : opt === 'last20' ? '최근20' : '숨기기'}
+                  </button>
+                ))}
+              </div>
+              
+              <button onClick={() => setSoundOn(!soundOn)} className={`px-2 py-1 rounded text-xs ${soundOn ? 'bg-blue-500 text-white' : 'bg-slate-200'}`}>
+                {soundOn ? '🔊' : '🔇'}
+              </button>
+              
+              <button onClick={() => setRotation((rotation + 90) % 360)} className="px-2 py-1 rounded text-xs bg-slate-200">🔄</button>
+              <button onClick={() => initBoard(boardSize)} className="px-2 py-1 rounded text-xs bg-slate-200">초기화</button>
+              <button onClick={() => setBgTheme(bgTheme === 'capture' ? 'wood' : 'capture')} 
+                className={`px-2 py-1 rounded text-xs font-bold ${bgTheme === 'capture' ? 'bg-purple-500 text-white' : 'bg-slate-200'}`}
+                title="AI 캡처용 고대비 모드">
+                📸 캡처
+              </button>
+              
+              <div className="w-px h-4 bg-slate-300"></div>
+              
+              <button onClick={() => fileInputRef.current.click()} className="px-2 py-1 rounded text-xs bg-green-500 text-white">📂 열기</button>
+              <button onClick={saveGame} className="px-2 py-1 rounded text-xs bg-blue-500 text-white">💾 저장</button>
+            </div>
+
+            {/* 기보활용 재생 컨트롤 */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded border border-indigo-200">기보활용</span>
+              {kifu.length > 0 ? (
+                <div className="flex items-center gap-1 bg-slate-50 rounded border border-slate-300 p-1">
+                  <button onClick={goToStart} title="처음으로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">⏮</button>
+                  <button onClick={prevFiveMoves} title="5수 뒤로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">⏪</button>
+                  <button onClick={prevMove} title="1수 뒤로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">◀</button>
+                  <button onClick={toggleAutoPlay} className={`px-3 py-1 rounded font-bold text-xs border shadow-sm ${isAutoPlaying ? 'bg-orange-500 text-white border-orange-400' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}>
+                    {isAutoPlaying ? '⏸ 정지' : '▶ 자동'}
+                  </button>
+                  <button onClick={nextMove} title="1수 앞으로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">▶</button>
+                  <button onClick={nextFiveMoves} title="5수 앞으로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">⏩</button>
+                  <button onClick={goToEnd} title="끝으로" className="px-2 py-1 rounded hover:bg-white text-slate-700 font-bold text-xs border border-transparent hover:border-slate-300">⏭</button>
+                  <span className="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 rounded border border-indigo-200">{currentMove} / {kifu.length}</span>
+                </div>
+              ) : (
+                <span className="text-xs text-slate-400 italic px-2">파일 열기로 기보를 불러오세요</span>
+              )}
+            </div>
+          </div>
+
+          <input type="file" ref={fileInputRef} onChange={loadGame} className="hidden" accept=".json" />
+
+          {/* 바둑판 */}
+          <div className="flex-1 flex items-center justify-center p-4">
+            <div style={{ 
+              width: boardWidth, 
+              height: boardWidth, 
+              backgroundColor: bgTheme === 'wood' ? '#d4a574' : bgTheme === 'yellow' ? '#f0e68c' : '#E8E0D5',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)', 
+              border: '2px solid #92400e', 
+              position: 'relative' 
+            }}>
+              {/* 🔥 좌표 추가 */}
+              {/* 가로 좌표 (상단) - 선과 정확히 일치 */}
+              <div style={{ position: 'absolute', top: '5px', left: '0', width: '100%', pointerEvents: 'none' }}>
+                {Array.from({ length: boardSize }, (_, i) => {
+                  const x = margin + i * cellSize;
+                  return (
+                    <span key={i} style={{ 
+                      position: 'absolute', 
+                      left: `${x}px`, 
+                      transform: 'translateX(-50%)',
+                      fontSize: '18px', 
+                      fontWeight: '900', 
+                      color: '#3e2723',
+                      textShadow: '0 0 3px white'
+                    }}>
+                      {String.fromCharCode(65 + i + (i >= 8 ? 1 : 0))}
+                    </span>
+                  );
+                })}
+              </div>
+              
+              {/* 세로 좌표 (왼쪽) - 선과 정확히 일치 */}
+              <div style={{ position: 'absolute', left: '5px', top: '0', height: '100%', pointerEvents: 'none' }}>
+                {Array.from({ length: boardSize }, (_, i) => {
+                  const y = margin + i * cellSize;
+                  return (
+                    <span key={i} style={{ 
+                      position: 'absolute', 
+                      top: `${y}px`, 
+                      transform: 'translateY(-50%)',
+                      fontSize: '18px', 
+                      fontWeight: '900', 
+                      color: '#3e2723',
+                      textShadow: '0 0 3px white'
+                    }}>
+                      {boardSize - i}
+                    </span>
+                  );
+                })}
+              </div>
+              
+              <svg
+                ref={svgRef}
+                width={boardWidth}
+                height={boardWidth}
+                viewBox={`0 0 ${boardWidth} ${boardWidth}`}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+                style={{ cursor: drawMode ? 'crosshair' : 'default' }}
+              >
+                <g transform={`rotate(${rotation} ${boardWidth/2} ${boardWidth/2})`}>
+                  {Array.from({ length: boardSize }, (_, i) => {
+                    const pos = margin + i * cellSize;
+                    const end = boardWidth - margin;
+                    return (
+                      <g key={i}>
+                        <line x1={margin} y1={pos} x2={end} y2={pos} stroke="#5d4037" strokeWidth="1.5" />
+                        <line x1={pos} y1={margin} x2={pos} y2={end} stroke="#5d4037" strokeWidth="1.5" />
+                      </g>
+                    );
+                  })}
+
+                  {(boardSize === 19 ? [3, 9, 15] : boardSize === 13 ? [3, 6, 9] : [2, 4, 6]).map(r =>
+                    (boardSize === 19 ? [3, 9, 15] : boardSize === 13 ? [3, 6, 9] : [2, 4, 6]).map(c => (
+                      <circle key={`${r}-${c}`} cx={margin + c * cellSize} cy={margin + r * cellSize} r={4} fill="#5d4037" />
+                    ))
+                  )}
+
+                  {board.map((row, r) => row.map((cell, c) => {
+                    const x = margin + c * cellSize;
+                    const y = margin + r * cellSize;
+                    const key = `${r}-${c}`;
+                    const isSelected = selectedStone && selectedStone.r === r && selectedStone.c === c;
+                    const territory = territoryAreas[key];
+                    const mark = marks[key];
+                    const liberty = cell && viewMode === 'liberty' ? calculateLiberty(r, c) : null;
+
+                    return (
+                      <g key={key}>
+                        
+                        {territory && (
+                          <rect 
+                            x={x - cellSize / 2} 
+                            y={y - cellSize / 2} 
+                            width={cellSize} 
+                            height={cellSize} 
+                            fill={territory === 'black' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.45)'} 
+                          />
+                        )}
+                        
+                        {cell ? (
+                          <>
+                            {isSelected && <circle cx={x} cy={y} r={stoneRadius * 1.2} fill="none" stroke="yellow" strokeWidth="3" />}
+                            {/* 바둑돌 - 명확한 경계 */}
+                            <circle cx={x} cy={y} r={stoneRadius} 
+                              fill={cell.color === 'black' ? '#000000' : '#FFFFFF'} 
+                              stroke={cell.color === 'black' ? '#333333' : '#888888'} 
+                              strokeWidth="2" 
+                              onClick={() => handleCellClick(r, c)} 
+                            />
+                            {/* 광택 효과 - 약하게 */}
+                            <circle 
+                              cx={x - stoneRadius / 4} 
+                              cy={y - stoneRadius / 4} 
+                              r={stoneRadius / 4} 
+                              fill="white" 
+                              fillOpacity={cell.color === 'black' ? 0.3 : 0.2} 
+                            />
+                            {/* 그림자 효과 제거 - 경계 명확화 */}
+                            {viewMode === 'liberty' && liberty !== null && (
+                              <text x={x} y={y} dy={stoneRadius * 0.35} textAnchor="middle" fill={cell.color === 'black' ? '#fff' : '#000'} fontSize={stoneRadius * 1.3} fontWeight="900" transform={`rotate(${-rotation} ${x} ${y})`}>{liberty}</text>
+                            )}
+                            {shouldShowMoveNum(cell.num) && (
+                              <text x={x} y={y} dy={stoneRadius * 0.35} textAnchor="middle" fill={cell.color === 'black' ? '#fff' : '#000'} fontSize={stoneRadius * 1.3} fontWeight="900" transform={`rotate(${-rotation} ${x} ${y})`}>{cell.num}</text>
+                            )}
+                          </>
+                        ) : (
+                          <rect x={x - cellSize / 2} y={y - cellSize / 2} width={cellSize} height={cellSize} fill="transparent" onClick={() => handleCellClick(r, c)} />
+                        )}
+
+                        {mark && (
+                          <g>
+                            {/* 마크 클릭 영역 - 투명 원 */}
+                            <circle 
+                              cx={x} 
+                              cy={y} 
+                              r={stoneRadius * 0.8} 
+                              fill="transparent" 
+                              stroke="none"
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => handleCellClick(r, c)}
+                            />
+                            {/* 마크 표시 */}
+                            <text 
+                              x={x} 
+                              y={y} 
+                              dy={stoneRadius * 0.35} 
+                              textAnchor="middle" 
+                              fill="#3b82f6" 
+                              fontSize={stoneRadius * 1.4} 
+                              fontWeight="900" 
+                              transform={`rotate(${-rotation} ${x} ${y})`}
+                              style={{ pointerEvents: 'none' }}
+                            >
+                              {mark === 'triangle' ? '△' : mark === 'square' ? '□' : mark === 'cross' ? '✕' : mark === 'circle' ? '○' : mark}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  }))}
+
+                  {drawings.map((path, i) => (
+                    <path key={i} d={path.map((p, j) => `${j === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')} stroke="red" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  ))}
+                  {isDrawing && currentPath.length > 0 && (
+                    <path d={currentPath.map((p, j) => `${j === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')} stroke="red" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  )}
+                  
+                  {/* 형광펜 */}
+                  {Object.entries(highlights).map(([key, color]) => {
+                    const [row, col] = key.split('-').map(Number);
+                    const xPos = margin + col * cellSize;
+                    const yPos = margin + row * cellSize;
+                    return <rect key={`hl-${key}`} x={xPos - cellSize/2} y={yPos - cellSize/2} width={cellSize} height={cellSize} fill={color} transform={`rotate(${rotation} ${boardWidth/2} ${boardWidth/2})`} style={{ pointerEvents: 'none' }} />;
+                  })}
+                  
+                  {/* 🔥 화살표 */}
+                  <defs>
+                    <marker id="arrowhead" markerWidth="12" markerHeight="12" refX="10" refY="3.5" orient="auto">
+                      <polygon points="0 0, 12 3.5, 0 7" fill="#FF6B00" />
+                    </marker>
+                  </defs>
+                  {arrows.map((arrow, i) => (
+                    <line 
+                      key={`arrow-${i}`}
+                      x1={arrow.x1} 
+                      y1={arrow.y1} 
+                      x2={arrow.x2} 
+                      y2={arrow.y2} 
+                      stroke="#FF6B00" 
+                      strokeWidth="6" 
+                      markerEnd="url(#arrowhead)"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                  
+                  {/* 🔥 사각형 */}
+                  {rectangles.map((rect, i) => (
+                    <rect
+                      key={`rect-${i}`}
+                      x={rect.x}
+                      y={rect.y}
+                      width={rect.width}
+                      height={rect.height}
+                      stroke="#DC2626"
+                      strokeWidth="4"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  
+                  {/* 그리기 중 미리보기 */}
+                  {arrowStart && (
+                    <circle cx={arrowStart.x} cy={arrowStart.y} r="6" fill="#FF6B00" opacity="0.6" />
+                  )}
+                  {rectStart && (
+                    <circle cx={rectStart.x} cy={rectStart.y} r="6" fill="#DC2626" opacity="0.6" />
+                  )}
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<GeminiGo />, document.getElementById('root'));
+  </script>
+</body>
+</html>
